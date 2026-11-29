@@ -106,7 +106,7 @@ def create_app(database=None):
             "phase_name": "NEWS · Private round review" if s.get('review_pending') else PHASES[s["phase"]],
             "execution": store.call_stats(rid),
             "game_rules": agent_knowledge(s["config"]) if "harvest_quality" in s["config"] else None,
-            "conversation": conversation_status(s) if s["rule_version"] in (RULE_VERSION, "farm-1.6") else None,
+            "conversation": conversation_status(s) if s["rule_version"] in (RULE_VERSION, "farm-1.7", "farm-1.6") else None,
             "progress": runner.progress if runner.current == rid else None})
 
     @app.post("/api/runs/{rid}/{command}")
@@ -150,7 +150,7 @@ def create_app(database=None):
         version = s.get("prompt_version")
         saved = store.last_observation(rid, aid) if version != PROMPT_VERSION else None
         allowed = display(saved if saved is not None else observation(s, aid, store=store, rid=rid))
-        return model_money(allowed) if version in ('farm-agent-1.25', 'farm-agent-1.26', PROMPT_VERSION) else allowed
+        return model_money(allowed) if version in ('farm-agent-1.25', 'farm-agent-1.26', 'farm-agent-1.27', PROMPT_VERSION) else allowed
 
     @app.get("/api/runs/{rid}/agents/{aid}/notes")
     def private_note_history(rid: str, aid: str, before: int | None = None):
@@ -167,9 +167,9 @@ def create_app(database=None):
         out = io.StringIO()
         economy = EconomySettings().model_dump()
         economy.update({key: s["config"][key] for key in economy if key in s["config"]})
-        fields = ["run_id", "technical_test", "controller", "model", "communication", "seed", "starting_coins", "rule_version", *economy,
+        fields = ["run_id", "technical_test", "controller", "model", "communication", "seed", "starting_weather", "starting_coins", "rule_version", *economy,
                   "round", "agent", "profile", "pond_exact", "weather", "profit", "bank", "debt", "net_balance",
-                  "request", "delivered", "returned", "used", "sold", "lost", "fees", "delivery_fee", "return_fee", "revenue", "active"]
+                  "request", "delivered", "returned", "used", "sold", "lost", "fees", "sowing_fee", "delivery_fee", "return_fee", "revenue", "active"]
         writer = csv.DictWriter(out, fieldnames=fields)
         writer.writeheader()
         for row in s["history"]:
@@ -177,6 +177,7 @@ def create_app(database=None):
                 writer.writerow({"run_id": rid, "technical_test": s["config"]["test_mode"],
                     "controller": s["config"]["controller"], "model": s["config"]["model"] if s["config"]["controller"] == "ollama" else "scripted",
                     "communication": s["config"]["communication"], "seed": s["config"]["seed"],
+                    "starting_weather": s["config"].get("starting_weather", "dry"),
                     "starting_coins": s["config"].get("starting_coins", 200),
                     "rule_version": s["rule_version"], **economy, "net_balance": data["bank"] - data["debt"],
                     "round": row["round"], "agent": aid, "profile": s["agents"][aid]["profile"],

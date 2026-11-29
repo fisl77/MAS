@@ -66,6 +66,25 @@ def test_price_per_living_plant_and_death_at_maturity(quality, health):
     assert (a["sold"], a["lost"], a["plants"]) == (2, 1, [])
 
 
+@pytest.mark.parametrize("quality,expected_sale", [(True, 2325), (False, 3100)])
+def test_paid_sowing_and_custom_sale_price(quality, expected_sale):
+    s = game(starting_coins=4, sowing_cost_coins=3, harvest_price_coins=31,
+             harvest_quality=quality, return_fee_enabled=False)
+    s["phase"] = 4
+    a = s["agents"]["A"]
+    a["plants"] = [{"id": "ripe", "count": 1, "growth": 90, "health": 15}]
+    a["delivered"] = 2
+    decision = Decision(new_plants=[{"count": 2, "water_per_plant": "0"}],
+                        irrigation=[{"group_id": "ripe", "count": 1, "water_per_plant": "2"}])
+    advance(s, {"A": decision, "B": Decision()})
+    assert (a["sowing_fee"], a["bank"], a["debt"]) == (600, 0, 200)
+    advance(s)
+    advance(s)
+    assert a["lost"] == 2 and a["revenue"] == expected_sale
+    assert a["debt"] == 0 and a["profit"] == expected_sale - 600
+    assert s["history"][0]["agents"]["A"]["sowing_fee"] == 600
+
+
 @pytest.mark.parametrize("dose,mature,returns,fee,expected", [
     ("3", True, True, 40, 7),          # Uses all water, repays 8 coins of transport debt.
     ("2.999", True, True, 40, -33),    # Even 0.001 L triggers one fee.

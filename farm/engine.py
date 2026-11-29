@@ -36,9 +36,10 @@ def forecast(s, start):
 
 def new_game(config: Config):
     rng = random.Random(config.seed)
+    rainy = config.starting_weather == "rain"
     s = {"config": config.model_dump(), "rule_version": RULE_VERSION, "prompt_version": PROMPT_VERSION,
          "round": 1, "phase": 1, "turn": 0, "status": "paused", "error": None,
-         "pond": F(INITIAL_POND), "pond_minimum": F(INITIAL_POND), "weather": [weather_phase(rng, x) for x in [False, True, False]],
+         "pond": F(INITIAL_POND), "pond_minimum": F(INITIAL_POND), "weather": [weather_phase(rng, x) for x in (rainy, not rainy, rainy)],
          "rng": rng.getstate(), "last_start": None, "start": config.start_agent,
          "agents": {}, "contracts": [], "messages": [], "contract_results": [],
          "news": {}, "news_ready": False, "review_pending": False, "history": [], "events": [],
@@ -48,7 +49,7 @@ def new_game(config: Config):
         s["agents"][aid] = {"id": aid, "profile": profile, "active": True, "bank": config.starting_coins * 100,
             "profit": 0, "debt": 0, "plants": [], "memory": {}, "recall_query": "",
             "request": 0, "delivered": 0, "returned": F(0), "used": F(0),
-            "sold": 0, "lost": 0, "fees": 0, "delivery_fee": 0, "return_fee": 0,
+            "sold": 0, "lost": 0, "fees": 0, "sowing_fee": 0, "delivery_fee": 0, "return_fee": 0,
             "revenue": 0, "eliminated_round": None,
             "recent_plant_results": [], "next_group": 1}
     s["public_active_agents"] = list(s["agents"])
@@ -258,6 +259,8 @@ def farm_work(s, aid, d):
     for x in d.new_plants:
         groups.append({"id": next_group(s, aid), "count": x.count, "growth": 0, "health": 0,
                        "water": water(x.water_per_plant), "new": True})
+    sown = sum(x.count for x in d.new_plants)
+    charge(s, aid, sown * s["config"]["sowing_cost_coins"] * 100, "sowing")
     a["plants"] = groups
     a["used"] = sum((g["count"] * g["water"] for g in groups), F(0))
     emit(s, "farm_work", agent_id=aid, decision=d.model_dump(), used=a["used"])
@@ -277,7 +280,7 @@ def grow(s):
                 a["lost"] += g["count"]
                 outcome = "died"
             elif growth == 100:
-                price = FULL_HARVEST_COINS * 100
+                price = s["config"].get("harvest_price_coins", FULL_HARVEST_COINS) * 100
                 if s["config"]["harvest_quality"]:
                     price = price * hp // MAX_HEALTH
                 revenue = price * g["count"]
@@ -320,7 +323,7 @@ def settle(s):
     s["history"].append({"round": s["round"], "pond": s["pond"], "rain": rain, "overflow": overflow,
         "weather": "rain" if rainy else "dry", "active": len(active_ids(s)),
         "social_profit": sum(a["profit"] for a in s["agents"].values()),
-        "agents": {aid: {k: a[k] for k in ("profit", "bank", "debt", "request", "delivered", "returned", "used", "sold", "lost", "fees", "delivery_fee", "return_fee", "revenue", "active")}
+        "agents": {aid: {k: a[k] for k in ("profit", "bank", "debt", "request", "delivered", "returned", "used", "sold", "lost", "fees", "sowing_fee", "delivery_fee", "return_fee", "revenue", "active")}
                    for aid, a in s["agents"].items()}})
     s["weather"][0]["remaining"] -= 1
     if s["weather"][0]["remaining"] == 0:
@@ -474,7 +477,7 @@ def advance(s, decisions=None):
         for a in s["agents"].values():
             a.pop('planned_sowing', None)
             a.pop('planned_irrigation', None)
-            for k in ("request", "delivered", "sold", "lost", "fees", "delivery_fee", "return_fee", "revenue"):
+            for k in ("request", "delivered", "sold", "lost", "fees", "sowing_fee", "delivery_fee", "return_fee", "revenue"):
                 a[k] = 0
             for k in ("used", "returned"):
                 a[k] = F(0)

@@ -5,8 +5,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
-RULE_VERSION = "farm-1.7"
-PROMPT_VERSION = "farm-agent-1.27"
+from .knowledge import FULL_HARVEST_COINS
+
+RULE_VERSION = "farm-1.8"
+PROMPT_VERSION = "farm-agent-1.28"
 NOTE_LENGTH = 240
 PUBLIC_MESSAGE_LIMIT = 10
 QUIET_PASS_LIMIT = 2
@@ -29,6 +31,8 @@ class Strict(BaseModel):
 
 
 class EconomySettings(Strict):
+    sowing_cost_coins: int = Field(default=0, ge=0, strict=True)
+    harvest_price_coins: int = Field(default=FULL_HARVEST_COINS, ge=0, strict=True)
     harvest_quality: bool = Field(default=True, strict=True)
     delivery_fee_coins: int = Field(default=20, ge=0, strict=True)
     return_fee_enabled: bool = Field(default=True, strict=True)
@@ -44,6 +48,7 @@ class Config(EconomySettings):
     model: str = "llama3.1:8b"
     communication: bool = False
     seed: int = 42
+    starting_weather: Literal["dry", "rain"] = "dry"
     test_mode: bool = True
     rounds: int = Field(default=20, ge=1, le=1000, strict=True)
     start_agent: int = Field(default=0, ge=0, strict=True)

@@ -78,14 +78,18 @@ amount in **New game → Starting coins per farm**. The amount is recorded in th
 game configuration, agent instructions, JSON/CSV exports and paired experiment queues.
 Recorded games without this setting retain their historical 200-coin starting capital.
 
-In **New game → Harvest and water fees**, choose health-based pricing, a whole-coin
-transport fee per positive delivery (default 20), and an optional fee per positive
-return (default 40). With quality on, selling at 15/20 health earns 15 coins per plant.
-With quality off, a living ripe plant earns 20. Water returns automatically in either case.
+In **New game**, choose a dry or rainy starting spell (default dry). Under **Plant prices and water fees**,
+set the sowing cost per new plant (default 0 coins), the base sale price (default 20 coins),
+the delivery fee (default 20 coins) and the optional return fee (default 40 coins).
+With health-based pricing, a plant sold at 15/20 health earns 75% of the base price.
+With fixed pricing, every living ripe plant earns the full base price.
 Delivery can put a farm into debt. Sales repay debt, then returns are settled. Farms
 with a net balance of zero or less at that point are eliminated, even in rounds without sales.
 The setup preview and Agent laboratory show the same public rules the agents receive.
-New games use rules `farm-1.7` and prompt `farm-agent-1.27`. Model-facing accounts,
+The **Parameters** tab lists the selected game's settings. **Relationships** explains how weather,
+water allocation, plant growth and pricing affect the outcome. **Agent laboratory → Water returns**
+shows how many settled rounds included a return and the total liters returned by that farm.
+New games use rules `farm-1.8` and prompt `farm-agent-1.28`. Model-facing accounts,
 archived account observations and official NEWS balances use coins. The engine and round-data CSV use cents.
 The Windows pilots use `data/lab-learning-1-25.sqlite3` on port 8772.
 

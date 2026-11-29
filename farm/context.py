@@ -39,7 +39,7 @@ There is one delivery today. You cannot order extra in phase 4 or save water for
 Sum both treatment lists. For a fractional total, a smaller order needs a reduced plan and a larger order can leave
 a costly remainder. Compare both alternatives or defer, then align the order and treatment plan."""
 
-CARE_GUIDE = """Plants are free. Inspect your own inventory by group_id, growth and health.
+CARE_GUIDE = """Inspect your own inventory by group_id, growth and health.
 There is no manual harvest or separate inspection action. Sow with new_plants; each entry waters EVERY
 new plant in its count immediately. Water existing groups with irrigation using a real group_id and count.
 Use decimal strings with up to three places. Split a group across different doses, including count=1.

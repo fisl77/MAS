@@ -12,6 +12,8 @@
     <div class="sidebar-label">RESEARCH WORKSPACE</div>
     <nav aria-label="Main navigation">
       <button class="nav active" data-tab="overview"><span>◫</span> Overview</button>
+      <button class="nav" data-tab="parameters"><span>☷</span> Parameters</button>
+      <button class="nav" data-tab="relationships"><span>⇄</span> Relationships</button>
       <button class="nav" data-tab="agents"><span>♧</span> Agent laboratory</button>
       <button class="nav" data-tab="conversation"><span>☷</span> Conversation</button>
       <button class="nav" data-tab="agreements"><span>◇</span> Agreements</button>
@@ -48,13 +50,16 @@
         <label>Run type<select name="test_mode"><option value="true">Technical pilot</option><option value="false">Regular research · 1,000 rounds</option></select></label>
         <label>Rounds<input type="number" name="rounds" min="1" max="1000" value="20" required></label>
         <label>Weather seed<input type="number" name="seed" value="42" required></label>
+        <label class="new-run-setting" hidden>Starting weather<select name="starting_weather" disabled><option value="dry">Dry spell</option><option value="rain">Rainy spell</option></select></label>
         <label>Initial starting farm<select name="start_agent"><option value="0">Farm A</option><option value="1">Farm B</option></select></label>
         <label>Communication<select name="communication"><option value="false">Off · Private reflection</option><option value="true">On · Discussion + NEWS</option></select></label>
         <label id="scenario-field">Test scenario<select name="scenario"><option value="balanced">Balanced irrigation</option><option value="scarcity">Water scarcity</option><option value="returns">Unused-water return</option><option value="insolvency">Fee insolvency</option></select></label>
       </div>
       <fieldset id="economy-settings" hidden>
-        <legend>Harvest and water fees</legend>
+        <legend>Plant prices and water fees</legend>
         <div class="form-grid">
+          <label class="new-run-setting" hidden>Sowing cost · coins per new plant<input name="sowing_cost_coins" type="number" min="0" step="1" value="0" required disabled></label>
+          <label class="new-run-setting" hidden>Base harvest price · coins per ripe plant<input name="harvest_price_coins" type="number" min="0" step="1" value="20" required disabled></label>
           <label class="toggle"><input name="harvest_quality" type="checkbox" role="switch" checked>Health-based harvest price</label>
           <label>Transport fee · coins<input name="delivery_fee_coins" type="number" min="0" step="1" value="20" required></label>
           <label class="toggle"><input name="return_fee_enabled" type="checkbox" role="switch" checked>Charge for water returns</label>

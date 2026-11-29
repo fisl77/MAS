@@ -426,16 +426,20 @@ def test_custom_capital_profile_exports_and_queues(tmp_path):
     import io
     app=create_app(tmp_path/'capital.sqlite3')
     with TestClient(app) as client:
-        economy={'harvest_quality':False,'delivery_fee_coins':13,'return_fee_enabled':False,'return_fee_coins':67}
-        config={'rounds':1,'starting_coins':725,'profiles':['cunning_experimenter','reciprocal'],**economy}
+        economy={'harvest_quality':False,'delivery_fee_coins':13,'return_fee_enabled':False,'return_fee_coins':67,
+                 'sowing_cost_coins':3,'harvest_price_coins':31}
+        config={'rounds':1,'starting_coins':725,'starting_weather':'rain','profiles':['cunning_experimenter','reciprocal'],**economy}
         rid=client.post('/api/runs',json=config).json()['id']
         run=client.get('/api/runs/'+rid).json()
         initial=run['state']
         rules=client.post('/api/knowledge/preview',json=economy).json()
         assert run['game_rules']==rules==client.get(f'/api/runs/{rid}/agents/A').json()['game_rules']
-        assert 'sells for 20 coins' in rules['Plants'] and 'final health /' not in rules['Plants']
+        assert 'sells for 31 coins' in rules['Plants'] and 'final health /' not in rules['Plants']
+        assert 'Sowing costs 3 coins per new plant' in rules['Plants']
+        assert initial['news']['forecast'][0] == {'round': 1, 'weather': 'rain'}
         assert 'fixed 13 coins' in rules['Transport'] and 'Returning any amount is free' in rules['Returns']
-        for field, invalid in [('delivery_fee_coins',-1),('return_fee_coins',1.5),('harvest_quality','false')]:
+        for field, invalid in [('delivery_fee_coins',-1),('return_fee_coins',1.5),('harvest_quality','false'),
+                               ('sowing_cost_coins',-1),('harvest_price_coins',1.5),('starting_weather','snow')]:
             assert client.post('/api/runs',json={field:invalid}).status_code==422
         assert initial['agents']['A']['bank']==72500 and initial['agents']['A']['profile']=='cunning_experimenter'
         assert client.post('/api/runs',json={'starting_coins':0}).status_code==422
@@ -448,12 +452,14 @@ def test_custom_capital_profile_exports_and_queues(tmp_path):
         rows=list(csv.DictReader(io.StringIO(client.get(f'/api/runs/{rid}/download/csv').text)))
         assert rows[0]['starting_coins']=='725' and rows[0]['profile']=='cunning_experimenter'
         assert all(rows[0][k]==str(v) for k,v in economy.items())
-        assert rows[0]['delivery_fee']=='1300' and rows[0]['net_balance']=='71200'
+        assert rows[0]['starting_weather'] == rows[0]['weather'] == 'rain'
+        assert rows[0]['delivery_fee']=='1300' and rows[0]['sowing_fee']=='9000' and rows[0]['net_balance']=='62200'
         queue=client.post('/api/experiments',json={'base':initial['config'],'seeds':[42],
                             'balance_positions':False}).json()
         for item in queue['runs']:
             state=app.state.store.load(item['run_id'])
             assert state['config']['starting_coins']==725
+            assert state['weather'] == initial['weather']
             assert all(state['config'][k]==v for k,v in economy.items())
             assert state['agents']['A']['bank']==72500
             assert state['agents']['A']['profile']=='cunning_experimenter'

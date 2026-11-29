@@ -35,11 +35,16 @@ def fee_rules(config):
 
 
 def agent_knowledge(config):
-    price = (f"Price is {FULL_HARVEST_COINS} coins × final health / {MAX_HEALTH}. "
-             "At 15 health a plant sells for 15 coins (75% of full price)."
-             if config["harvest_quality"] else f"Each living ripe plant sells for {FULL_HARVEST_COINS} coins.")
+    sowing = config.get("sowing_cost_coins", 0)
+    cost = f"Sowing costs {sowing} coins per new plant, charged at planting." if sowing else "Sowing is free."
+    base = config.get("harvest_price_coins", FULL_HARVEST_COINS)
+    example = ("At 15 health a plant sells for 15 coins (75% of full price)." if base == 20
+               else "At 15 health a plant earns 75% of the full price.")
+    price = (f"Price is {base} coins × final health / {MAX_HEALTH}. "
+             + example
+             if config["harvest_quality"] else f"Each living ripe plant sells for {base} coins.")
     return {
-        "Plants": f"Sowing is free. Health ranges from 0 to {MAX_HEALTH} and can rise or fall. A plant at 0 dies before sale. "
+        "Plants": f"{cost} Health ranges from 0 to {MAX_HEALTH} and can rise or fall. A plant at 0 dies before sale. "
                   "Growth starts at 0%, stays level or rises to 100%. A living plant at 100% sells automatically. " + price,
         "Water": "Order whole liters. The game allocates one liter per farm in turn while supply and requests remain. "
                  "Doses may be fractional. Add count × dose for every sowing and irrigation row. A plan of 7.4 L "

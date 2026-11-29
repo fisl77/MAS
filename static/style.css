@@ -25,3 +25,7 @@ html[data-rule-version]:not([data-rule-version=""]) #setup { width: min(1100px, 
 @media (max-width: 850px) {
   .setup-columns:has(#knowledge-preview:not([hidden])), .lab-columns { grid-template-columns: 1fr; }
 }
+
+.sidebar { overflow-y: auto; }
+.parameter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; }
+.parameter-grid .panel p { line-height: 1.6; }

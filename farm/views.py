@@ -58,6 +58,8 @@ def observation(s, aid, *, store=None, rid=None):
     if "harvest_quality" in s["config"]:
         value["game_rules"] = agent_knowledge(s["config"])
         own.update(net_balance=a["bank"] - a["debt"], delivery_fee=a["delivery_fee"], return_fee=a["return_fee"])
+        if "sowing_fee" in a:
+            own["sowing_fee"] = a["sowing_fee"]
     own['cultivation_evidence'] = cultivation_evidence(a, compare_doses=s["phase"] in (1, 3, 4))
     if s["phase"] in (3, 4) and ('planned_sowing' in a or 'planned_irrigation' in a):
         plan = a.get('planned_sowing', [])

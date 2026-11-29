@@ -12,7 +12,7 @@ from .water_budget import liters_text
 
 
 LIMITS = {'question': 3, 'note': 6, 'lesson': 12}
-MONEY_FIELDS = {'bank', 'profit', 'debt', 'net_balance', 'fees', 'delivery_fee', 'return_fee',
+MONEY_FIELDS = {'bank', 'profit', 'debt', 'net_balance', 'fees', 'sowing_fee', 'delivery_fee', 'return_fee',
                 'revenue', 'profit_change', 'price_per_plant', 'debt_repaid'}
 
 
@@ -80,6 +80,8 @@ def review_facts(s, aid):
                           ('bank', 'debt', 'delivery_fee', 'return_fee', 'fees', 'revenue', 'profit')},
                           'net_balance': coins(a['bank']-a['debt']), 'round_profit': coins(a['revenue']-a['fees']),
                           'sold_plants': a['sold'], 'lost_plants': a['lost']}}
+    if 'sowing_fee' in a:
+        facts['accounts']['sowing_fee'] = coins(a['sowing_fee'])
     results = sorted(a['recent_plant_results'], key=lambda x: x['outcome'] == 'growing')
     for i, row in enumerate(recent_changes(results, limit=6), 1):
         facts[f'plant:{i}'] = row
@@ -100,9 +102,10 @@ def fact_text(ref, record):
                 f"returned {record['returned_liters']} L. Delivery fee {record['delivery_fee_coins']} coins, "
                 f"return fee {record['return_fee_coins']} coins.")
     if ref == 'accounts':
+        sowing = f"Sowing cost {record['sowing_fee']} coins. " if record.get('sowing_fee') else ""
         return (f"Cash {record['bank']} coins, debt {record['debt']} coins, net balance {record['net_balance']} coins. "
                 f"Sales {record['revenue']} coins, delivery fee {record['delivery_fee']} coins, return fee "
-                f"{record['return_fee']} coins. Round profit {record['round_profit']} coins. "
+                f"{record['return_fee']} coins. {sowing}Round profit {record['round_profit']} coins. "
                 f"Sold {record['sold_plants']} plants and lost {record['lost_plants']}.")
     if record.get('kind') == 'plant':
         g, h = record['growth'], record['health']

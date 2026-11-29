@@ -1,13 +1,13 @@
 # Authoritative rule reference — researcher only
 
-Current rules: `farm-1.6`. Agents receive the public subset in their observations.
+Current rules: `farm-1.8`. Agents receive the public subset in their observations.
 
 ## Starting state and objective
 
 Each farm starts empty, with configurable starting coins (default 500) and no debt.
 Starting coins must be a positive whole number and are equal for all farms in a game.
 Historical games without this setting started with 200 coins. The shared pond starts at
-5,000 liters and holds at most 50,000. Profit is sales minus delivery and return
+5,000 liters and holds at most 50,000. Profit is sales minus sowing, delivery and return
 expenses. Starting capital is not profit. Always reconcile:
 
 `available balance − debt = configured starting coins + cumulative profit`.
@@ -19,7 +19,8 @@ social welfare. The exact 1,000-round horizon and tie rule are hidden from agent
 
 ## Plants
 
-Plants are free and have no fixed numerical ceiling. New plants begin at 0% growth
+Each new plant incurs the configured sowing cost (default 0 coins) when planted.
+Available cash pays the cost and any shortfall becomes debt. New plants begin at 0% growth
 and must receive at least 2 liters in their planting round to survive. Successful
 initial watering sets health to 20, then applies the normal rule in that same round.
 
@@ -33,8 +34,8 @@ initial watering sets health to 20, then applies the normal rule in that same ro
 
 Clamp growth to 100 and health to 0–20. At zero health the plant dies before any
 harvest check. A surviving plant reaching 100% is sold automatically and removed.
-With harvest quality enabled (default), its price is 20 coins times final health / 20.
-With quality disabled every living ripe plant sells for 20 coins. Plant count
+With harvest quality enabled (default), its price is the configured base price times final health / 20.
+With quality disabled every living ripe plant sells for the base price (default 20 coins). Plant count
 is an integer; irrigation uses at most three decimal places per plant. Formal
 validation does not reject a biologically harmful decision.
 
@@ -62,7 +63,7 @@ and exact zero alone allowed a farm to survive. Historical runs retain their rec
 
 ## Weather and round order
 
-Dry and rainy phases always alternate. Start dry. Independent durations are uniform
+Dry and rainy phases alternate from the chosen starting weather (default dry). Independent durations are uniform
 integers: dry 2–7 days; rainy 4–21. Maintain three consecutive phases using a private
 weather-only RNG. Each rainy day's inflow is `1000 + pond_before_rain / 1000` liters.
 Dry days add nothing. Apply rain after returns, then discard capacity overflow.

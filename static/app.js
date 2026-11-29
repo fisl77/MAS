@@ -13,9 +13,10 @@ const profileDescriptions = {
 const startingCoins = s => s.config.starting_coins ?? 200;
 // Older local servers can serve these same static files while finishing their recorded games.
 const serverRuleVersion = document.documentElement.dataset.ruleVersion;
+const configurablePlants = serverRuleVersion === 'farm-1.8';
 let current = localStorage.getItem('water-lab-run') || '', tab='overview', data=null, agent='A', events=[], cursor=0, polling=false;
 let experimentsCache = null, experimentResults = null;
-const titles = {overview:'The common ground.',agents:'Inside the farm.',conversation:'A space to negotiate.',agreements:'Promises, measured.',experiments:'Compare the conditions.',events:'Every action, accounted for.'};
+const titles = {overview:'The common ground.',parameters:'Game parameters',relationships:'How the parameters interact',agents:'Inside the farm.',conversation:'A space to negotiate.',agreements:'Promises, measured.',experiments:'Compare the conditions.',events:'Every action, accounted for.'};
 
 async function api(path, method='GET', body) {
   const response = await fetch('/api'+path, {method, headers:body ? {'Content-Type':'application/json'} : {}, body:body ? JSON.stringify(body) : undefined});
@@ -86,7 +87,7 @@ function workingMemoryPanel(farm, version) {
   }
   const profileLabels = {short_term: 'Cash decision', reciprocal: 'Partner or verification plan',
     cunning_experimenter: 'Experiment or disclosure plan'};
-  const noteHistory = ['farm-agent-1.22','farm-agent-1.23','farm-agent-1.24','farm-agent-1.25','farm-agent-1.26','farm-agent-1.27'].includes(version);
+  const noteHistory = ['farm-agent-1.22','farm-agent-1.23','farm-agent-1.24','farm-agent-1.25','farm-agent-1.26','farm-agent-1.27','farm-agent-1.28'].includes(version);
   const labels = {goal: version === 'farm-agent-1.21' || noteHistory ? profileLabels[profile] : 'Goal',
     open_question: 'Open question', insight: 'Insight'};
   const notes = Object.entries(labels).filter(([key]) => memory?.[key]);
@@ -98,7 +99,7 @@ function workingMemoryPanel(farm, version) {
       return row([label, kind + source + (origin?.sender ? ' · Farm ' + escape(origin.sender) : ''), escape(memory[key])]);
     }))
     : empty('No private notes yet.');
-  if (farm.learning || ['farm-agent-1.24','farm-agent-1.25','farm-agent-1.26','farm-agent-1.27'].includes(version)) {
+  if (farm.learning || ['farm-agent-1.24','farm-agent-1.25','farm-agent-1.26','farm-agent-1.27','farm-agent-1.28'].includes(version)) {
     const book = farm.learning || {};
     if (book.long_term_goal) workingNotes += `<h4>Long-term goal</h4><p>${escape(book.long_term_goal)}</p>`;
     const entries = Object.entries(book.entries || {});
@@ -149,6 +150,8 @@ function agentsView() {
   if (!data) return empty('Create a game to inspect agent observations.');
   const s = data.state, a = s.agents[agent] || Object.values(s.agents)[0];
   agent = a.id;
+  const returns = s.history.filter(round => round.agents[agent]?.returned > 0);
+  const returnedLiters = returns.reduce((sum, round) => sum + round.agents[agent].returned, 0);
   const inventory = a.plants.length ? table(['Group','Plants','Growth','Health','Last water / plant'],
     a.plants.map(g => row([escape(g.id), number(g.count), `${g.growth}%`, `${g.health} / 20`, `${number(g.water,3)} L`])))
     : empty('No living plants on this farm.', '♧');
@@ -158,6 +161,7 @@ function agentsView() {
   ];
   if (data.game_rules) accounts.push(row(['Transport fee this round', coins(a.delivery_fee)]),
     row(['Return fee this round', coins(a.return_fee)]), row(['Sales this round', coins(a.revenue)]));
+  if (a.sowing_fee !== undefined) accounts.push(row(['Sowing cost this round', coins(a.sowing_fee)]));
   const outcomes = a.recent_plant_results.length ? table(['Round','Group','Water / plant','Growth','Health','Outcome'],
     a.recent_plant_results.map(x => row([x.round, escape(x.group.id), number(x.group.water,3)+' L',
       `${x.before.growth} → ${x.group.growth}`, `${x.before.health} → ${x.group.health}`, escape(x.outcome)])))
@@ -169,12 +173,72 @@ function agentsView() {
       <section class="panel"><h3>Farm ${agent} · Plant inventory</h3>
         <p class="subtle">Each row groups plants with identical states. Last water is per plant. Groups can receive different doses each round.</p>${inventory}</section>
       <section class="panel"><h3>Account reconciliation</h3>${table(['Account','Coins'],accounts)}</section>
+      <section class="panel"><h3>Water returns</h3>
+        <p><strong>${number(returns.length)} ${returns.length === 1 ? 'round' : 'rounds'}</strong> with unused water returned · ${number(returnedLiters,3)} L in total</p>
+        <p class="subtle">Each settled round with a positive return counts once, including free returns.</p></section>
       <section class="panel"><h3>Private working memory</h3>${workingMemoryPanel(a,s.prompt_version)}</section>
     </div>${rules}</div>
     ${evidencePanel(a)}<section class="panel" style="margin-top:20px"><h3>Recent plant outcomes</h3>${outcomes}</section>
     <section class="panel" style="margin-top:20px"><h3>The agent’s actual information boundary</h3>
       <p class="subtle">Each farm sees its own accounts and observations, official NEWS and permitted conversations.</p>
       <button id="load-observation">Inspect allowed observation</button><pre id="observation-json" hidden></pre></section>`;
+}
+function parametersView() {
+  if (!data) return empty('Create a game to see its parameters.');
+  const s = data.state, c = s.config;
+  const panel = (title, entries) => `<section class="panel"><h3>${title}</h3>${knowledgeList(entries)}</section>`;
+  const population = Object.fromEntries(Object.entries(s.agents).map(([id, farm]) =>
+    ['Farm ' + id, profileLabels[farm.profile] || farm.profile]));
+  const controller = c.controller === 'test'
+    ? {'Controller': 'Scripted test agents', 'Scenario': c.scenario}
+    : {'Model': c.model, 'Temperature': c.temperature, 'Context tokens': number(c.context_tokens),
+       'Output tokens': number(c.output_tokens), 'Request timeout': c.timeout_seconds + ' seconds'};
+  return `<div class="parameter-grid">
+    ${panel('Starting conditions', {
+      'Starting weather': c.starting_weather === 'rain' ? 'Rainy spell' : 'Dry spell',
+      'Weather seed': c.seed, 'Initial pond / capacity': '5,000 / 50,000 L',
+      'Starting capital per farm': number(startingCoins(s)) + ' coins',
+      'Initial starting farm': 'Farm ' + String.fromCharCode(65 + c.start_agent)})}
+    ${panel('Plant prices and water fees', {
+      'Sowing cost per new plant': number(c.sowing_cost_coins ?? 0) + ' coins',
+      'Base price per ripe plant': number(c.harvest_price_coins ?? 20) + ' coins',
+      'Harvest pricing': c.harvest_quality === false ? 'Fixed price' : 'Scaled by final health',
+      'Fee per positive delivery': number(c.delivery_fee_coins ?? 20) + ' coins',
+      'Fee per positive return': c.return_fee_enabled === false ? 'Off (0 coins)' : number(c.return_fee_coins ?? 40) + ' coins'})}
+    ${panel('Population and communication', {'Farms': c.agent_count, ...population,
+      'Communication': c.communication ? 'Public discussion and NEWS exchange' : 'Private reflection'})}
+    ${panel('Run settings', {'Run type': c.test_mode ? 'Technical pilot' : 'Regular research',
+      'Rounds': number(c.rounds), ...controller, 'Rules': s.rule_version, 'Agent prompt': s.prompt_version})}
+  </div>`;
+}
+function relationshipsView() {
+  if (!data) return empty('Create a game to explore how its parameters interact.');
+  const c = data.state.config;
+  const delivery = number(c.delivery_fee_coins ?? 20);
+  const returns = number(c.return_fee_enabled === false ? 0 : (c.return_fee_coins ?? 40));
+  const sowing = number(c.sowing_cost_coins ?? 0), price = c.harvest_price_coins ?? 20;
+  const harvest = c.harvest_quality === false ? `Each ripe plant sells for ${number(price)} coins.`
+    : `Sale price = ${number(price)} coins × final health / 20. A plant harvested at 15 health earns ${number(price * 0.75, 2)} coins.`;
+  return `<div class="parameter-grid">
+    <section class="panel"><h3>Weather and pond supply</h3><p>This game starts ${c.starting_weather === 'rain' ? 'rainy' : 'dry'}.
+      The seed determines how long each spell lasts. Dry spells last 2–7 rounds and rainy spells last 4–21.</p>
+      <p>After unused water returns, a rainy round adds 1,000 L plus one thousandth of the pond volume.
+      Dry rounds add 0 L. Water above the 50,000 L capacity overflows.</p></section>
+    <section class="panel"><h3>Orders, deliveries and returns</h3><p>Farms receive one liter per turn until demand or supply runs out.
+      The starting farm rotates each round. A positive delivery costs ${delivery} coins per farm.</p>
+      <p>For example, a farm that receives 8 L and uses 7.4 L returns 0.6 L.
+      Its profile records one return round and the farm pays ${returns} coins for the return.</p></section>
+    <section class="panel"><h3>Water dose and plant growth</h3><p>Each new plant needs at least 2 L to survive sowing.
+      It then starts at 20 health and receives the same changes as established plants.</p>
+      ${table(['Liters per plant', 'Growth gain', 'Health change'], [
+        ['Below 2','0 points','−5'], ['2 to below 4','10 points','0'], ['4 through 6','20 points','+2'],
+        ['Above 6 through 8','25 points','−3'], ['Above 8','0 points','−8']].map(row))}
+      <p>Health stays within 0–20. A plant at zero health dies. A living plant at 100% growth sells automatically.</p></section>
+    <section class="panel"><h3>Planting, harvest and profit</h3><p>Each newly sown plant costs ${sowing} coins once.
+      ${harvest}</p><p>Profit = harvest revenue − sowing costs − delivery fees − return fees.
+      Starting capital plus cumulative profit gives the farm’s net balance.</p>
+      ${c.harvest_quality !== undefined ? '<p>Sales repay debt first. After returns, a net balance of zero or less eliminates the farm.</p>' : ''}
+    </section></div>`;
 }
 function conversationEndNote(s) {
   const ended=s.last_conversation_end;if(!ended)return '';
@@ -214,7 +278,7 @@ function render() {
   const version=data?.state.rule_version || serverRuleVersion;
   $('#rule-version').textContent=version ? `Rules ${version.replace('farm-','')} · Researcher view` : 'Researcher view';
   $('#page-title').textContent=titles[tab];
-  $('#content').innerHTML=({overview,agents:agentsView,conversation:conversationView,agreements:agreementsView,experiments:experimentsView,events:eventsView}[tab])();
+  $('#content').innerHTML=({overview,parameters:parametersView,relationships:relationshipsView,agents:agentsView,conversation:conversationView,agreements:agreementsView,experiments:experimentsView,events:eventsView}[tab])();
   if(data) {
     const s=data.state;
     const selected=$('#run-select').selectedOptions[0];
@@ -272,6 +336,8 @@ function setupVisibility(){const form=$('#setup-form'),llm=form.elements.control
 function economySettings() {
   const fields = $('#setup-form').elements;
   return {
+    ...(configurablePlants ? {sowing_cost_coins: fields.sowing_cost_coins.valueAsNumber,
+      harvest_price_coins: fields.harvest_price_coins.valueAsNumber} : {}),
     harvest_quality: fields.harvest_quality.checked,
     delivery_fee_coins: fields.delivery_fee_coins.valueAsNumber,
     return_fee_enabled: fields.return_fee_enabled.checked,
@@ -286,8 +352,8 @@ async function updateKnowledgePreview() {
   if (fields.return_fee_coins.disabled && !(Number.isInteger(fields.return_fee_coins.valueAsNumber) && fields.return_fee_coins.valueAsNumber >= 0)) {
     fields.return_fee_coins.value = fields.return_fee_coins.defaultValue;
   }
-  if (!fields.delivery_fee_coins.validity.valid || !fields.return_fee_coins.validity.valid) {
-    target.textContent = 'Enter whole, nonnegative fees to preview the rules.';
+  if ([...$('#economy-settings').elements].some(field => !field.validity.valid)) {
+    target.textContent = 'Enter whole, nonnegative prices and fees to preview the rules.';
     return;
   }
   try {
@@ -298,6 +364,10 @@ async function updateKnowledgePreview() {
   }
 }
 $('#economy-settings').hidden = !serverRuleVersion;
+for (const label of document.querySelectorAll('.new-run-setting')) {
+  label.hidden = !configurablePlants;
+  label.querySelector('input,select').disabled = !configurablePlants;
+}
 $('#economy-settings').disabled = !serverRuleVersion;
 $('#knowledge-preview').hidden = !serverRuleVersion;
 $('#economy-settings').oninput = updateKnowledgePreview;
