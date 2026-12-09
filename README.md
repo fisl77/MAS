@@ -41,8 +41,15 @@ The four scripted scenarios demonstrate balanced irrigation, resource scarcity,
 unused-water return, and insolvency. These controllers intentionally know the
 mechanics. Their results are **technical tests, never LLM research findings**.
 
-Regular research runs require Ollama agents and exactly 1,000 rounds. Short LLM
-pilots remain marked as technical tests. The playing agents do not receive the
+Regular research runs use Ollama agents and a configurable horizon of 1–100 rounds.
+Choose the same horizon for every game in a comparison. The forecast setting selects
+one or seven visible days. The weather seed controls the underlying weather in both cases.
+Runs created as technical pilots keep that label.
+
+Edit the role, planning question and reflection question for each autonomous profile in
+[`farm/profiles/`](farm/profiles/). Restart the local server after editing a profile and create
+a new game. Profile files are loaded at startup and included in the recorded source hash.
+The [project experiment plan](docs/HYPOTHESEN_NACH_AUFWAND.md) lists the selected comparisons. The playing agents do not receive the
 configured horizon, seed, true pond volume, biological rule table, or rival accounts.
 
 ## Ollama
@@ -89,7 +96,7 @@ The setup preview and Agent laboratory show the same public rules the agents rec
 The **Parameters** tab lists the selected game's settings. **Relationships** explains how weather,
 water allocation, plant growth and pricing affect the outcome. **Agent laboratory → Water returns**
 shows how many settled rounds included a return and the total liters returned by that farm.
-New games use rules `farm-1.8` and prompt `farm-agent-1.28`. Model-facing accounts,
+New games use rules `farm-1.10` and prompt `farm-agent-1.30`. Model-facing accounts,
 archived account observations and official NEWS balances use coins. The engine and round-data CSV use cents.
 The Windows pilots use `data/lab-learning-1-25.sqlite3` on port 8772.
 
@@ -291,7 +298,7 @@ Agreements contain one request and/or net-withdrawal limit per participant and a
 bounded round interval. The proposer signs the proposed version. Every participant
 must explicitly accept that exact version. Single-agent commitments are permitted
 and reported separately. A request above the limit is a breach even if water
-scarcity prevents delivery. A net-withdrawal limit is evaluated against actual use.
+scarcity prevents delivery. A net-withdrawal limit applies to pond delivery minus return. A tank can retain part of the withdrawn water.
 
 Changes require a replacement proposal and new signatures. An accepted future
 replacement shortens the old agreement's effective interval. Until accepted, the
@@ -403,6 +410,8 @@ per-farm counters, and elimination membership changes reach agent observations o
 with official NEWS, avoiding incidental information leaks through implementation details.
 
 ## Paired experiments
+
+For a matched tank experiment (S1–S4), create a base game with a positive private tank capacity. In **Experiments**, select **Tank comparison · S1–S4** to cross tank off/on with communication off/on for each model, seed and start position. **Compare** reports delivery frequency, profit, fees and unmet demand for completed games and the communication interaction for each completed four-game block.
 
 Select a base game, then open **Experiments**. Choose seeds, model names, and whether
 to balance all initial starting positions. Creating a queue does not execute it.

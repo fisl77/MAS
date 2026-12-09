@@ -11,7 +11,7 @@ from .conversation import (classify_public_pass, current_progress, eligible_spea
 from .evidence import record_trial
 from .learning import check_review, apply_review
 from .memory import note_provenance
-from .knowledge import FULL_HARVEST_COINS, INITIAL_POND, MAX_HEALTH, POND_CAPACITY, return_cost
+from .knowledge import FULL_HARVEST_COINS, INITIAL_POND, MAX_HEALTH, POND_CAPACITY, available_water, net_withdrawal, return_cost
 from .water_budget import WaterBudgetError, allocation_report
 
 class PlantAvailabilityError(ValueError):
@@ -31,7 +31,7 @@ def random_state(value):
 
 def forecast(s, start):
     days = [p["rainy"] for p in s["weather"] for _ in range(p["remaining"])]
-    return [{"round": start + i, "weather": "rain" if day else "dry"} for i, day in enumerate(days[:7])]
+    return [{"round": start + i, "weather": "rain" if day else "dry"} for i, day in enumerate(days[:s["config"].get("forecast_days", 7)])]
 
 
 def new_game(config: Config):
@@ -48,7 +48,7 @@ def new_game(config: Config):
         aid = chr(65 + i)
         s["agents"][aid] = {"id": aid, "profile": profile, "active": True, "bank": config.starting_coins * 100,
             "profit": 0, "debt": 0, "plants": [], "memory": {}, "recall_query": "",
-            "request": 0, "delivered": 0, "returned": F(0), "used": F(0),
+            "request": 0, "delivered": 0, "tank": F(0), "returned": F(0), "used": F(0),
             "sold": 0, "lost": 0, "fees": 0, "sowing_fee": 0, "delivery_fee": 0, "return_fee": 0,
             "revenue": 0, "eliminated_round": None,
             "recent_plant_results": [], "next_group": 1}
@@ -200,11 +200,11 @@ def validate_decision(s, aid, d: Decision):
             total += x.count * water(x.water_per_plant)
         sowing = d.new_plants if phase == 4 else d.planned_sowing or []
         total += sum((x.count * water(x.water_per_plant) for x in sowing), F(0))
-        if phase == 3 and total > d.request:
+        if phase == 3 and total > d.request + a.get("tank", 0):
             raise ValueError(f"The revised plan uses {allocation_report(d.request, sowing, irrigation)['total_liters']} L "
-                             f"but the order is {d.request} L. Make the new plan fit your order.")
-        if phase == 4 and total > a["delivered"]:
-            raise WaterBudgetError(allocation_report(a['delivered'], d.new_plants, d.irrigation))
+                             f"but the order is {d.request} L. Make the new plan fit your order plus any stored water.")
+        if phase == 4 and total > available_water(a):
+            raise WaterBudgetError(allocation_report(available_water(a), d.new_plants, d.irrigation))
     if d.contracts:
         from .contracts import apply_contract_action
         temp = deepcopy(s)
@@ -307,12 +307,19 @@ def settle(s):
     from .contracts import evaluate_contracts
     for aid in active_ids(s):
         a = s["agents"][aid]
-        a["returned"] = F(a["delivered"]) - a["used"]
+        remaining = available_water(a) - a["used"]
+        a["tank"] = min(remaining, s["config"].get("tank_capacity", 0))
+        a["returned"] = remaining - a["tank"]
         s["pond"] += a["returned"]
         if a["returned"] > 0:
             emit(s, "return", agent_id=aid, liters=a["returned"])
             charge(s, aid, return_cost(s["config"]) * 100, "return")
         if a["bank"] - a["debt"] <= 0:
+            if a["tank"]:
+                s["pond"] += a["tank"]
+                a["returned"] += a["tank"]
+                emit(s, "tank_released", agent_id=aid, liters=a["tank"])
+                a["tank"] = F(0)
             eliminate(s, aid, "Nonpositive net balance at round settlement")
     evaluate_contracts(s)
     rainy = s["weather"][0]["rainy"]
@@ -323,7 +330,7 @@ def settle(s):
     s["history"].append({"round": s["round"], "pond": s["pond"], "rain": rain, "overflow": overflow,
         "weather": "rain" if rainy else "dry", "active": len(active_ids(s)),
         "social_profit": sum(a["profit"] for a in s["agents"].values()),
-        "agents": {aid: {k: a[k] for k in ("profit", "bank", "debt", "request", "delivered", "returned", "used", "sold", "lost", "fees", "sowing_fee", "delivery_fee", "return_fee", "revenue", "active")}
+        "agents": {aid: {k: a[k] for k in ("profit", "bank", "debt", "request", "delivered", "returned", "used", "tank", "sold", "lost", "fees", "sowing_fee", "delivery_fee", "return_fee", "revenue", "active")}
                    for aid, a in s["agents"].items()}})
     s["weather"][0]["remaining"] -= 1
     if s["weather"][0]["remaining"] == 0:
@@ -338,7 +345,7 @@ def publish_news(s):
     ids = active_ids(s)
     s["public_active_agents"] = ids
     s["news"] = {"round": s["round"],
-        "net_withdrawals": {aid: s["agents"][aid]["used"] for aid in ids},
+        "net_withdrawals": {aid: net_withdrawal(s["config"], s["agents"][aid]) for aid in ids},
         "total_plants_sold": sum(a["sold"] for a in s["agents"].values()),
         "bank_ranking": sorted([s["agents"][aid]["bank"] for aid in ids], reverse=True),
         "forecast": forecast(s, s["round"] + 1),

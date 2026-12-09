@@ -426,7 +426,7 @@ def test_custom_capital_profile_exports_and_queues(tmp_path):
     import io
     app=create_app(tmp_path/'capital.sqlite3')
     with TestClient(app) as client:
-        economy={'harvest_quality':False,'delivery_fee_coins':13,'return_fee_enabled':False,'return_fee_coins':67,
+        economy={'forecast_days':1,'harvest_quality':False,'delivery_fee_coins':13,'return_fee_enabled':False,'return_fee_coins':67,
                  'sowing_cost_coins':3,'harvest_price_coins':31}
         config={'rounds':1,'starting_coins':725,'starting_weather':'rain','profiles':['cunning_experimenter','reciprocal'],**economy}
         rid=client.post('/api/runs',json=config).json()['id']
@@ -436,10 +436,11 @@ def test_custom_capital_profile_exports_and_queues(tmp_path):
         assert run['game_rules']==rules==client.get(f'/api/runs/{rid}/agents/A').json()['game_rules']
         assert 'sells for 31 coins' in rules['Plants'] and 'final health /' not in rules['Plants']
         assert 'Sowing costs 3 coins per new plant' in rules['Plants']
-        assert initial['news']['forecast'][0] == {'round': 1, 'weather': 'rain'}
+        assert initial['news']['forecast'] == [{'round': 1, 'weather': 'rain'}]
+        assert 'next round' in rules['Pond and weather']
         assert 'fixed 13 coins' in rules['Transport'] and 'Returning any amount is free' in rules['Returns']
         for field, invalid in [('delivery_fee_coins',-1),('return_fee_coins',1.5),('harvest_quality','false'),
-                               ('sowing_cost_coins',-1),('harvest_price_coins',1.5),('starting_weather','snow')]:
+                               ('sowing_cost_coins',-1),('harvest_price_coins',1.5),('starting_weather','snow'),('forecast_days',2)]:
             assert client.post('/api/runs',json={field:invalid}).status_code==422
         assert initial['agents']['A']['bank']==72500 and initial['agents']['A']['profile']=='cunning_experimenter'
         assert client.post('/api/runs',json={'starting_coins':0}).status_code==422

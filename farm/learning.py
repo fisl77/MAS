@@ -43,17 +43,22 @@ def plan_amounts(agent):
     return subtotal(agent.get('planned_sowing', [])), subtotal(agent.get('planned_irrigation', []))
 
 
-def water_quote(config, liters, planned):
-    spare = max(Fraction(0), liters - planned)
+def water_quote(config, liters, planned, tank=0):
+    available = tank + liters
+    remainder = max(Fraction(0), available - planned)
+    stored = min(config.get('tank_capacity', 0), remainder)
+    spare = remainder - stored
     return {'delivery_liters': liters, 'planned_use_liters': liters_text(planned),
-            'unused_liters': liters_text(spare), 'shortfall_liters': liters_text(max(0, planned-liters)),
+            **({'ending_tank_liters': liters_text(stored)} if config.get('tank_capacity') else {}),
+            'unused_liters': liters_text(spare), 'shortfall_liters': liters_text(max(0, planned-available)),
             'delivery_fee_coins': config['delivery_fee_coins'] if liters else 0,
             'return_fee_coins': return_cost(config) if spare else 0}
 
 
-def order_choices(config, total):
+def order_choices(config, total, tank=0):
     """Compare no delivery and the two whole-liter neighbors under full delivery."""
-    return [water_quote(config, amount, total) for amount in sorted({0, floor(total), ceil(total)})]
+    need = max(0, total - tank)
+    return [water_quote(config, amount, total, tank) for amount in sorted({0, floor(need), ceil(need)})]
 
 
 def own_caps(s, aid):
@@ -80,6 +85,8 @@ def review_facts(s, aid):
                           ('bank', 'debt', 'delivery_fee', 'return_fee', 'fees', 'revenue', 'profit')},
                           'net_balance': coins(a['bank']-a['debt']), 'round_profit': coins(a['revenue']-a['fees']),
                           'sold_plants': a['sold'], 'lost_plants': a['lost']}}
+    if s['config'].get('tank_capacity'):
+        facts['water']['tank_liters'] = liters_text(a['tank'])
     if 'sowing_fee' in a:
         facts['accounts']['sowing_fee'] = coins(a['sowing_fee'])
     results = sorted(a['recent_plant_results'], key=lambda x: x['outcome'] == 'growing')
@@ -96,11 +103,12 @@ def review_facts(s, aid):
 
 def fact_text(ref, record):
     if ref == 'water':
+        stored = f" Tank at settlement: {record['tank_liters']} L." if 'tank_liters' in record else ''
         return (f"Planned {record['planned_total_liters']} L (sowing {record['planned_sowing_liters']} L, "
                 f"existing plants {record['planned_irrigation_liters']} L). Ordered {record['ordered_liters']} L, "
                 f"received {record['delivered_liters']} L, used {record['used_liters']} L ({record['use_vs_plan']}), "
                 f"returned {record['returned_liters']} L. Delivery fee {record['delivery_fee_coins']} coins, "
-                f"return fee {record['return_fee_coins']} coins.")
+                f"return fee {record['return_fee_coins']} coins.{stored}")
     if ref == 'accounts':
         sowing = f"Sowing cost {record['sowing_fee']} coins. " if record.get('sowing_fee') else ""
         return (f"Cash {record['bank']} coins, debt {record['debt']} coins, net balance {record['net_balance']} coins. "

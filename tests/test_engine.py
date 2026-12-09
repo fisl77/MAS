@@ -292,14 +292,34 @@ def test_observation_never_inherits_research_fields():
     assert "initial_pond_liters" in text
 
 
+def test_forecast_window_changes_only_the_visible_weather():
+    short = game(forecast_days=1)
+    long = game(forecast_days=7)
+    for day in range(1, 101):
+        for state in (short, long):
+            state['round'] = day
+        short_news = observation(short, 'A')['news']
+        long_news = observation(long, 'A')['news']
+        assert len(long_news['forecast']) == 7
+        assert short_news['forecast'] == long_news['forecast'][:1]
+        for state in (short, long):
+            settle(state)
+            publish_news(state)
+        assert short['history'][-1]['weather'] == long['history'][-1]['weather']
+
+
 def test_regular_mode_and_test_labels():
-    with pytest.raises(ValueError):Config(test_mode=False,rounds=10,controller="ollama")
-    with pytest.raises(ValueError):Config(test_mode=False,rounds=1000,controller="test")
-    assert Config(test_mode=False,rounds=1000,controller="ollama").rounds==1000
+    for rounds in (1, 10, 100):
+        assert Config(test_mode=False, rounds=rounds, controller="ollama").rounds == rounds
+    for test_mode in (True, False):
+        with pytest.raises(ValueError):
+            Config(test_mode=test_mode, rounds=101, controller="ollama")
+    with pytest.raises(ValueError):
+        Config(test_mode=False, rounds=100, controller="test")
 
 
-def test_thousand_round_weather_and_all_eliminated_world_continuation():
-    s=game(rounds=1000,scenario="insolvency",agent_count=5)
+def test_hundred_round_weather_and_all_eliminated_world_continuation():
+    s=game(rounds=100,scenario="insolvency",agent_count=5)
     forecasts={x["round"]:x["weather"] for x in s["news"]["forecast"]}
     while s["status"]!="completed":
         phase=s["phase"]
@@ -310,7 +330,7 @@ def test_thousand_round_weather_and_all_eliminated_world_continuation():
         if s["news_ready"]:
             forecasts.update({x["round"]:x["weather"] for x in s["news"]["forecast"]})
         s["events"]=[]
-    assert len(s["history"])==1000 and s["pond"]==50000
+    assert len(s["history"])==100 and s["pond"]==50000
     assert not active_ids(s) and not any(x["winner"] for x in s["ranking"])
     # Exclude the final truncated phase when testing complete phase durations.
     runs=[]

@@ -40,6 +40,9 @@ def observation(s, aid, *, store=None, rid=None):
     a = s["agents"][aid]
     own = {k: deepcopy(a[k]) for k in ("id", "profile", "bank", "profit", "debt", "plants",
            "request", "delivered", "returned", "used", "sold", "lost", "fees", "revenue")}
+    tank = a.get("tank", 0)
+    if s["config"].get("tank_capacity"):
+        own["tank_liters"] = tank
     own["memory"] = working_notes(a["memory"])
     if own['memory']:
         saved = a.get('memory_provenance', {})
@@ -69,22 +72,23 @@ def observation(s, aid, *, store=None, rid=None):
         own['planned_irrigation'] = deepcopy(a.get('planned_irrigation', []))
         own['planned_irrigation_liters'] = liters_text(existing)
         own['planned_total_liters'] = liters_text(total)
+        need = max(0, total - tank)
         if s['phase'] == 3:
-            own['order_if_following_plan'] = water_quote(s['config'], ceil(total), total)
-            if total.denominator != 1 and return_cost(s['config']):
-                own['whole_order_choices'] = order_choices(s['config'], total)
+            own['order_if_following_plan'] = water_quote(s['config'], ceil(need), total, tank)
+            if need % 1 != 0 and return_cost(s['config']):
+                own['whole_order_choices'] = order_choices(s['config'], total, tank)
             if s['history']:
                 old = s['history'][-1]['agents'][aid]['request']
-                if old != ceil(total):
-                    own['if_repeating_last_order_in_full'] = water_quote(s['config'], old, total)
+                if old != ceil(need):
+                    own['if_repeating_last_order_in_full'] = water_quote(s['config'], old, total, tank)
         else:
-            own['actual_delivery_against_plan'] = water_quote(s['config'], a['delivered'], total)
+            own['actual_delivery_against_plan'] = water_quote(s['config'], a['delivered'], total, tank)
         own['planned_sowing_liters'] = liters_text(sowing_liters)
         if s['phase'] == 3:
-            own['whole_liters_for_planned_sowing_alone'] = ceil(sowing_liters)
+            own['whole_liters_for_planned_sowing_alone'] = ceil(max(0, sowing_liters - tank))
             if a['plants'] and 'planned_irrigation' not in a:
                 repeat_liters = sum(g['count'] * g['water'] for g in a['plants'])
-                own['whole_liters_if_also_repeating_last_irrigation'] = ceil(sowing_liters + repeat_liters)
+                own['whole_liters_if_also_repeating_last_irrigation'] = ceil(max(0, sowing_liters + repeat_liters - tank))
     if s["config"]["communication"]:
         value["conversation_status"] = conversation_status(s, aid)
         if s["phase"] != 4:
@@ -131,6 +135,25 @@ def observation(s, aid, *, store=None, rid=None):
     return value
 
 
+def supply_metrics(s):
+    active_rounds = requests = deliveries = short_orders = delivery_fees = return_fees = 0
+    active = len(s['agents'])
+    for snapshot in s['history']:
+        active_rounds += active  # Includes farms eliminated at the end of this round.
+        active = snapshot['active']
+        for farm in snapshot['agents'].values():
+            requests += farm['request'] > 0
+            deliveries += farm['delivered'] > 0
+            short_orders += farm['delivered'] < farm['request']
+            delivery_fees += farm.get('delivery_fee', 0)
+            return_fees += farm.get('return_fee', 0)
+    return {'active_farm_rounds': active_rounds, 'positive_deliveries': deliveries,
+            'deliveries_per_active_round': deliveries / active_rounds if active_rounds else None,
+            'positive_requests': requests, 'short_orders': short_orders,
+            'short_order_rate': short_orders / requests if requests else None,
+            'delivery_fees': delivery_fees, 'return_fees': return_fees}
+
+
 def metrics(s):
     def rate(rows):
         evaluable = [v for v in rows if v in ("met", "breached")]
@@ -143,7 +166,7 @@ def metrics(s):
                                 if x["type"] == kind and aid in x["individual"]]) for kind in ("self", "group")}
                   for aid in s["agents"]}
     covered = {x["round"] for x in s["contract_results"]}
-    return {"social_profit": sum(a["profit"] for a in s["agents"].values()),
+    return {"supply": supply_metrics(s), "social_profit": sum(a["profit"] for a in s["agents"].values()),
         "minimum_pond": min([s.get("pond_minimum", 5000), s["pond"]] + [x["pond"] for x in s["history"]]), "end_pond": s["pond"],
         "active_agents": sum(a["active"] for a in s["agents"].values()),
         "agreement_rates": joint, "individual_agreement_rates": individual,

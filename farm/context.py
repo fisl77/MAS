@@ -46,8 +46,8 @@ Use decimal strings with up to three places. Split a group across different dose
 Unlisted plants get zero; last round's dose does not repeat.
 Combine identical doses within a sowing batch or within the same existing group. Keep different doses separate.
 Both too much and too little water can harm plants. Compare before/after growth and health. A living plant
-labelled 'growing' may have gained nothing. Sowing is optional. Match the actual delivery when a useful plan fits.
-Keep a valid treatment and pay a return fee if changing it would risk more than the charge."""
+labelled 'growing' may have gained nothing. Sowing is optional. Use available water when a useful plan fits.
+Keep a valid treatment if changing it would risk more than any applicable return fee."""
 
 REFLECTION_GUIDE = """Review your own results, fees and published NEWS. Compare measured growth and health
 with the plan; revise a failed treatment or open question. Keep peer claims separate from private evidence."""

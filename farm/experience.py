@@ -58,13 +58,15 @@ def _archive_rows(state, events):
             if settled['round'] != r:
                 settled = next(h for h in reversed(state['history']) if h['round'] == r)
             for aid, a in settled['agents'].items():
-                if not any(a[k] for k in ('request', 'fees', 'revenue', 'lost')):
+                if not any(a[k] for k in ('request', 'fees', 'revenue', 'lost', 'used')):
                     continue
                 row = {k: a[k] for k in ('request', 'delivered', 'sold', 'lost', 'fees', 'revenue')}
                 if 'delivery_fee' in a:
                     row.update(delivery_fee=a['delivery_fee'], return_fee=a['return_fee'], net_balance=a['bank']-a['debt'])
                 if 'sowing_fee' in a:
                     row['sowing_fee'] = a['sowing_fee']
+                if state['config'].get('tank_capacity'):
+                    row['tank_liters'] = liters_text(a['tank'])
                 row.update(kind='accounts', round=r, used=liters_text(a['used']),
                            returned=liters_text(a['returned']), profit_change=a['revenue']-a['fees'])
                 yield aid, '', [], row

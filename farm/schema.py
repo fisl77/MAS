@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 
 from .knowledge import FULL_HARVEST_COINS
 
-RULE_VERSION = "farm-1.8"
-PROMPT_VERSION = "farm-agent-1.28"
+RULE_VERSION = "farm-1.10"
+PROMPT_VERSION = "farm-agent-1.30"
 NOTE_LENGTH = 240
 PUBLIC_MESSAGE_LIMIT = 10
 QUIET_PASS_LIMIT = 2
@@ -39,7 +39,12 @@ class EconomySettings(Strict):
     return_fee_coins: int = Field(default=40, ge=0, strict=True)
 
 
-class Config(EconomySettings):
+class PublicSettings(EconomySettings):
+    tank_capacity: int = Field(default=0, ge=0, strict=True)
+    forecast_days: Literal[1, 7] = 7
+
+
+class Config(PublicSettings):
     agent_count: int = Field(default=2, ge=2, le=5, strict=True)
     profiles: list[Literal["short_term", "reciprocal", "cunning_experimenter"]] = Field(default_factory=list)
     starting_coins: int = Field(default=500, ge=1, strict=True)
@@ -50,7 +55,7 @@ class Config(EconomySettings):
     seed: int = 42
     starting_weather: Literal["dry", "rain"] = "dry"
     test_mode: bool = True
-    rounds: int = Field(default=20, ge=1, le=1000, strict=True)
+    rounds: int = Field(default=20, ge=1, le=100, strict=True)
     start_agent: int = Field(default=0, ge=0, strict=True)
     temperature: float = Field(default=0, ge=0, le=2)
     context_tokens: int = Field(default=16384, ge=4096, le=131072)
@@ -60,8 +65,6 @@ class Config(EconomySettings):
 
     @model_validator(mode="after")
     def coherent(self):
-        if not self.test_mode and self.rounds != 1000:
-            raise ValueError("Regular research games must contain 1,000 rounds.")
         if self.controller == "test" and not self.test_mode:
             raise ValueError("Scripted agents are only available in technical test mode.")
         if self.start_agent >= self.agent_count:

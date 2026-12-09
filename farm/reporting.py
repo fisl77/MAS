@@ -8,20 +8,6 @@ from .water_budget import liters_text
 REPORT_TOKEN = '[[trial]]'
 FEE_TOKEN = '[[fees]]'
 WATER_TOKEN = '[[water]]'
-PROFILE_NOTES = {
-    'short_term': ('cash_plan', 'Use your balance, fees or expected receipts. What will you pay for or skip today, and why?'),
-    'reciprocal': ('partner_plan', 'Use a specific open question, public claim or signed commitment. '
-                   'What will you ask, offer or verify before relying on that farm? '
-                   'For an independent check, say how you will do it yourself.'),
-    'cunning_experimenter': ('experiment_plan', 'Which alternatives will you compare? Say what would change your '
-                             'next move or what finding you would withhold.'),
-}
-REFLECTION_NOTES = {
-    'short_term': 'What did you pay or earn? Which cost is still uncertain enough to change your next order?',
-    'reciprocal': 'Which promise did you see kept or broken? If evidence is missing, what would establish trust? '
-                  'Without contact, which advice or assumption could you check independently?',
-    'cunning_experimenter': 'What did the comparison settle, what is still untested, and which result is worth concealing?',
-}
 
 
 def planning_choices(s, aid):
@@ -65,9 +51,11 @@ def water_report(s, aid):
     row = last.get('agents', {}).get(aid, {})
     if not {'delivered', 'used', 'returned', 'delivery_fee', 'return_fee'} <= row.keys():
         return 'I have no complete water account available for that round.'
+    reserve = (f" My tank held {liters_text(row['tank'])} L at settlement."
+               if s['config'].get('tank_capacity') and 'tank' in row else '')
     return (f"In round {last['round']} I received {liters_text(row['delivered'])} L, used "
             f"{liters_text(row['used'])} L and returned {liters_text(row['returned'])} L. "
-            f"I paid {coins(row['delivery_fee'])} coins for delivery and {coins(row['return_fee'])} coins for returns.")
+            f"I paid {coins(row['delivery_fee'])} coins for delivery and {coins(row['return_fee'])} coins for returns.{reserve}")
 
 
 _CROP = re.compile(r'\b(?:plant\w*|seed\w*|trial\w*|experiment\w*|test\b|dose\w*|water\w*|irrigat\w*|'
@@ -148,7 +136,7 @@ def describes_water_receipt(text):
 
 
 def claims_unspent_water(text):
-    # Public phase 2 precedes delivery. Public phase 7 follows automatic return of every unused liter.
+    # Claims about current holdings use the verified water receipt when a reserve exists.
     for clause in re.split(r'(?<=[.!?;])\s+|\n+', text):
         if re.search(r'\b(?:if|unless|suppose|might|would)\b', clause, re.I) or clause.rstrip().endswith('?'):
             continue

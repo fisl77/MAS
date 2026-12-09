@@ -8,7 +8,7 @@ WATER_BUDGET_GUIDE = """New plants and existing plants share ONE water supply. C
 count * water_per_plant, then ADD entries from BOTH arrays. Each new planting consumes
 its count times its chosen dose even when the irrigation array is empty.
 Sowing and simultaneous dose comparisons are optional: postpone them when your chosen
-treatments cannot fit this delivery. Changing notes or writing "0" instead of "0.0"
+treatments cannot fit your available water. Changing notes or writing "0" instead of "0.0"
 does not release water used by another entry. Never assume extra water can be ordered now."""
 
 
@@ -125,11 +125,11 @@ class WaterBudgetError(ValueError):
         positive = [x for x in report['entries'] if x['subtotal_liters'] != '0']
         breakdown = '; '.join(f"{x['path']}: {x['count']} * {x['water_per_plant_liters']} = {x['subtotal_liters']} L"
                               for x in positive[:8])
-        message = (f"Combined farm-water total {report['total_liters']} L exceeds your delivery of "
+        message = (f"Combined farm-water total {report['total_liters']} L exceeds your available supply of "
                    f"{report['available_liters']} L by {report['excess_liters']} L. "
                    f"NEW plants consume {report['new_plants_liters']} L; EXISTING plants consume "
                    f"{report['existing_plants_liters']} L. Both arrays share ONE water supply. "
                    f"Breakdown: {breakdown}. Change actual counts/doses or remove allocations until the combined total fits.")
         if report['available_liters'] == '0':
-            message += ' With zero delivery, every dose must be the string "0"; empty action arrays are allowed.'
+            message += ' With zero water available, every dose must be the string "0"; empty action arrays are allowed.'
         super().__init__(message)

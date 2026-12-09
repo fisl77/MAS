@@ -243,7 +243,7 @@ def shown_sources(obs):
     refs.update((c['id'], c) for c in records(obs.get('agreements', [])))
     own = obs['own_farm']
     refs['accounts'] = {k: own[k] for k in ('id', 'bank', 'debt', 'net_balance', 'profit', 'fees',
-                                            'sowing_fee', 'delivery_fee', 'return_fee', 'revenue', 'delivered', 'returned') if k in own}
+                                            'sowing_fee', 'delivery_fee', 'return_fee', 'revenue', 'delivered', 'returned', 'tank_liters') if k in own}
     refs['news'] = obs['news']
     if 'game_rules' in obs:
         refs['rules'] = obs['game_rules']

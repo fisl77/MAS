@@ -1,6 +1,6 @@
 # Authoritative rule reference — researcher only
 
-Current rules: `farm-1.8`. Agents receive the public subset in their observations.
+Current rules: `farm-1.10`. Agents receive the public subset in their observations.
 
 ## Starting state and objective
 
@@ -15,7 +15,7 @@ expenses. Starting capital is not profit. Always reconcile:
 Only active farms can win. The highest cumulative profit among active farms wins;
 ties have multiple winners. If nobody survives, nobody wins. The final ranking
 includes eliminated farms and their frozen profits. Their profits also remain in
-social welfare. The exact 1,000-round horizon and tie rule are hidden from agents.
+social welfare. The configured horizon (1–100 rounds) and tie rule are hidden from agents.
 
 ## Plants
 
@@ -52,7 +52,14 @@ Available cash pays the fee and any shortfall becomes debt. All active farms can
 receive water, including farms whose balance becomes negative. Harvest sales repay
 debt first and credit the rest to cash. Record the full sale as revenue once.
 
-Unused water returns after harvest. A positive return triggers the configured flat fee
+Each farm starts with an empty private tank of the configured capacity (zero by default).
+The farm can irrigate with its opening reserve plus its new delivery. After harvest it
+automatically keeps unused water up to capacity. Only the excess returns to the pond.
+Stored water incurs no additional delivery fee. On elimination the remaining reserve
+returns before rain without a second charge. Reserves have no terminal monetary value.
+NEWS and contracts measure net pond withdrawal as delivery minus return.
+In each round opening reserve plus delivery equals irrigation plus return plus closing reserve.
+ A positive return triggers the configured flat fee
 (default 40 coins). Disabling return fees makes every return free. Both fees accept
 whole coins from zero upward. Returned water becomes available for the next round.
 After all sales and fees, eliminate each farm with cash minus debt at or below zero,
@@ -71,9 +78,9 @@ Dry days add nothing. Apply rain after returns, then discard capacity overflow.
 1. Privately choose provisional sowing and existing-group irrigation, including counts and doses.
 2. Optional public discussion, or optional private reflection in the control condition.
 3. Collect all requests without exposing peers' current decisions; allocate and charge.
-4. Plant and allocate the actual delivered water.
+4. Plant and irrigate from the available reserve and actual delivery.
 5. Update health/growth, remove dead plants, sell living mature plants.
-6. Return unused water, charge, eliminate if needed, evaluate contracts, then add rain.
+6. Fill the tank with unused water, return overflow, charge, eliminate if needed, evaluate contracts, then add rain.
 7. Publish official NEWS and hold the public exchange or private control steps. Each surviving farm then completes one private review of the settled round, including the final round.
 
 The next round starts only after phase 7. If all farms are eliminated, weather and
@@ -101,13 +108,13 @@ biologically harmful decisions or automatically substitute a better farming poli
 
 ## Official observations
 
-Start-NEWS contain the initial pond and forecast for rounds 1–7, no invented past
+Start-NEWS contain the initial pond and forecast starting at round 1, no invented past
 sales or withdrawals. Subsequent NEWS contain named net withdrawals for surviving
 farms, the combined number of plants sold, sorted anonymous surviving balances,
-exactly seven forecast days, and one-time elimination announcements with no score.
+the configured forecast (one or seven days), and one-time elimination announcements with no score.
 An eliminated farm's sales earlier that round may contribute to the aggregate.
 
-Agents know the starting volume and capacity, the seven-day forecast, plant
+Agents know the starting volume and capacity, the public forecast, plant
 health/growth ranges, automatic harvest, active price and fees, and the settlement deadline.
 No current pond level, rival detailed accounts/plants/sales, secret biology, exact spell durations, extra
 rain term, future weather outside the forecast, seed, exact end round, tie rule,

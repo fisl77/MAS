@@ -98,6 +98,7 @@ def apply_contract_action(s, actor, action):
 
 
 def evaluate_contracts(s):
+    from .knowledge import net_withdrawal
     from .engine import emit
     r = s["round"]
     for c in s["contracts"]:
@@ -118,7 +119,7 @@ def evaluate_contracts(s):
                 results[aid] = {"status": "cancelled", "request_met": None, "net_met": None}
                 continue
             request_met = (a["request"] <= limit["max_request"]) if limit["max_request"] is not None else None
-            net_met = a["used"] <= water(limit["max_net"]) if limit["max_net"] is not None else None
+            net_met = net_withdrawal(s["config"], a) <= water(limit["max_net"]) if limit["max_net"] is not None else None
             # In-round elimination is explicitly not counted as cooperation.
             status = "eliminated" if not a["active"] else ("breached" if False in (request_met, net_met) else "met")
             results[aid] = {"status": status, "request_met": request_met if a["eliminated_round"] in (None, r) else None,

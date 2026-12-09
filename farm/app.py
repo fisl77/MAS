@@ -19,7 +19,7 @@ from .engine import new_game, PHASES
 from .knowledge import agent_knowledge
 from .learning import model_money
 from .runner import Runner
-from .schema import Config, EconomySettings, Strict, PROMPT_VERSION, RULE_VERSION
+from .schema import Config, PublicSettings, Strict, PROMPT_VERSION, RULE_VERSION
 from .store import Store, display, dumps
 from .views import metrics, observation, conversation_status
 
@@ -30,7 +30,7 @@ def source_hash():
     digest = hashlib.sha256()
     for directory in (ROOT / "farm", ROOT / "static"):
         for path in sorted(directory.rglob("*")):
-            if path.suffix in (".py", ".js", ".css", ".html"):
+            if path.suffix in (".py", ".js", ".css", ".html", ".md"):
                 digest.update(str(path.relative_to(ROOT)).encode())
                 digest.update(path.read_bytes())
     return digest.hexdigest()
@@ -96,7 +96,7 @@ def create_app(database=None):
         return {"id": create(config)}
 
     @app.post("/api/knowledge/preview")
-    def preview_knowledge(config: EconomySettings):
+    def preview_knowledge(config: PublicSettings):
         return agent_knowledge(config.model_dump())
 
     @app.get("/api/runs/{rid}")
@@ -106,7 +106,7 @@ def create_app(database=None):
             "phase_name": "NEWS · Private round review" if s.get('review_pending') else PHASES[s["phase"]],
             "execution": store.call_stats(rid),
             "game_rules": agent_knowledge(s["config"]) if "harvest_quality" in s["config"] else None,
-            "conversation": conversation_status(s) if s["rule_version"] in (RULE_VERSION, "farm-1.7", "farm-1.6") else None,
+            "conversation": conversation_status(s) if s["rule_version"] in (RULE_VERSION, "farm-1.9", "farm-1.8", "farm-1.7", "farm-1.6") else None,
             "progress": runner.progress if runner.current == rid else None})
 
     @app.post("/api/runs/{rid}/{command}")
@@ -165,11 +165,11 @@ def create_app(database=None):
     def csv_export(rid):
         s = store.load(rid)
         out = io.StringIO()
-        economy = EconomySettings().model_dump()
-        economy.update({key: s["config"][key] for key in economy if key in s["config"]})
-        fields = ["run_id", "technical_test", "controller", "model", "communication", "seed", "starting_weather", "starting_coins", "rule_version", *economy,
+        settings = PublicSettings().model_dump()
+        settings.update({key: s["config"][key] for key in settings if key in s["config"]})
+        fields = ["run_id", "technical_test", "controller", "model", "communication", "seed", "starting_weather", "starting_coins", "rule_version", *settings,
                   "round", "agent", "profile", "pond_exact", "weather", "profit", "bank", "debt", "net_balance",
-                  "request", "delivered", "returned", "used", "sold", "lost", "fees", "sowing_fee", "delivery_fee", "return_fee", "revenue", "active"]
+                  "request", "delivered", "returned", "used", "tank", "sold", "lost", "fees", "sowing_fee", "delivery_fee", "return_fee", "revenue", "active"]
         writer = csv.DictWriter(out, fieldnames=fields)
         writer.writeheader()
         for row in s["history"]:
@@ -179,9 +179,9 @@ def create_app(database=None):
                     "communication": s["config"]["communication"], "seed": s["config"]["seed"],
                     "starting_weather": s["config"].get("starting_weather", "dry"),
                     "starting_coins": s["config"].get("starting_coins", 200),
-                    "rule_version": s["rule_version"], **economy, "net_balance": data["bank"] - data["debt"],
+                    "rule_version": s["rule_version"], **settings, "net_balance": data["bank"] - data["debt"],
                     "round": row["round"], "agent": aid, "profile": s["agents"][aid]["profile"],
-                    "pond_exact": str(row["pond"]), "weather": row["weather"], **data})
+                    "pond_exact": str(row["pond"]), "weather": row["weather"], "tank": 0, **data})
         return out.getvalue()
 
     @app.get("/api/runs/{rid}/download/{kind}")
@@ -196,6 +196,7 @@ def create_app(database=None):
 
     class Experiment(Strict):
         base: Config
+        compare_tanks: bool = False
         seeds: list[int] = Field(default_factory=lambda: [42, 43])
         models: list[str] = Field(default_factory=lambda: ["llama3.2:3b", "llama3.1:8b"])
         balance_positions: bool = True
@@ -205,19 +206,26 @@ def create_app(database=None):
         if not config.seeds or not config.models:
             raise HTTPException(422, "Choose at least one seed and model.")
         count = len(config.seeds) * (len(config.models) if config.base.controller == "ollama" else 1) * 2 * (config.base.agent_count if config.balance_positions else 1)
-        if count > 200:
+        capacities = [config.base.tank_capacity]
+        if config.compare_tanks:
+            if not config.base.tank_capacity:
+                raise HTTPException(422, "Set a positive tank capacity in the base game for a tank comparison.")
+            capacities = [0, config.base.tank_capacity]
+        if count * len(capacities) > 200:
             raise HTTPException(422, "Create at most 200 games per experiment queue.")
         rows = []
         for model in (config.models if config.base.controller == "ollama" else [config.base.model]):
             for seed in config.seeds:
                 for start in (range(config.base.agent_count) if config.balance_positions else [config.base.start_agent]):
-                    pair = uuid.uuid4().hex[:8]
-                    for communication in (False, True):
-                        cfg = Config.model_validate({**config.base.model_dump(), "model": model, "seed": seed,
-                            "start_agent": start, "communication": communication})
-                        rows.append({"run_id": create(cfg), "pair": pair})
+                    block = uuid.uuid4().hex[:12]
+                    for capacity in capacities:
+                        pair = uuid.uuid4().hex[:8]
+                        for communication in (False, True):
+                            cfg = Config.model_validate({**config.base.model_dump(), "model": model, "seed": seed,
+                                "start_agent": start, "communication": communication, "tank_capacity": capacity})
+                            rows.append({"run_id": create(cfg), "pair": pair, "block": block})
         eid = uuid.uuid4().hex[:12]
-        body = {"id": eid, "status": "ready", "runs": rows}
+        body = {"id": eid, "status": "ready", "compare_tanks": config.compare_tanks, "runs": rows}
         store.save_experiment(eid, body)
         return body
 
@@ -277,7 +285,21 @@ def create_app(database=None):
         for entry in experiment["runs"]:
             s = store.load(entry["run_id"])
             rows.append({**entry, "status": s["status"], "config": s["config"], "metrics": metrics(s)})
-        return display({"experiment": experiment, "results": rows})
+        interactions = []
+        if experiment.get("compare_tanks"):
+            blocks = {}
+            for row in rows:
+                if row["status"] == "completed":
+                    block = blocks.setdefault(row["block"], {})
+                    cfg = row["config"]
+                    block[bool(cfg["tank_capacity"]), cfg["communication"]] = row["metrics"]["social_profit"]
+            for block_id, profit in blocks.items():
+                if len(profit) == 4:
+                    with_tank = profit[True, True] - profit[True, False]
+                    without_tank = profit[False, True] - profit[False, False]
+                    interactions.append({"block": block_id, "with_tank": with_tank, "without_tank": without_tank,
+                                         "s4_difference": with_tank - without_tank})
+        return display({"experiment": experiment, "results": rows, "tank_interactions": interactions})
 
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 

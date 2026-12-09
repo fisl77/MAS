@@ -47,8 +47,9 @@
         <label>Controller<select name="controller"><option value="test">Scripted test agents</option><option value="ollama">Autonomous Ollama agents</option></select></label>
         <label>Population<select name="agent_count"><option value="2">2 farms</option><option value="3">3 farms</option><option value="4">4 farms</option><option value="5">5 farms</option></select></label>
         <label>Starting coins per farm<input type="number" name="starting_coins" min="1" step="1" value="500" required></label>
-        <label>Run type<select name="test_mode"><option value="true">Technical pilot</option><option value="false">Regular research · 1,000 rounds</option></select></label>
-        <label>Rounds<input type="number" name="rounds" min="1" max="1000" value="20" required></label>
+        <label>Run type<select name="test_mode"><option value="true">Technical pilot</option><option value="false">Regular research · up to 100 rounds</option></select></label>
+        <label>Rounds<input type="number" name="rounds" min="1" max="100" value="20" required></label>
+        <label>Forecast visible to farms<select name="forecast_days"><option value="7">7 days</option><option value="1">1 day</option></select></label>
         <label>Weather seed<input type="number" name="seed" value="42" required></label>
         <label class="new-run-setting" hidden>Starting weather<select name="starting_weather" disabled><option value="dry">Dry spell</option><option value="rain">Rainy spell</option></select></label>
         <label>Initial starting farm<select name="start_agent"><option value="0">Farm A</option><option value="1">Farm B</option></select></label>
@@ -61,6 +62,7 @@
           <label class="new-run-setting" hidden>Sowing cost · coins per new plant<input name="sowing_cost_coins" type="number" min="0" step="1" value="0" required disabled></label>
           <label class="new-run-setting" hidden>Base harvest price · coins per ripe plant<input name="harvest_price_coins" type="number" min="0" step="1" value="20" required disabled></label>
           <label class="toggle"><input name="harvest_quality" type="checkbox" role="switch" checked>Health-based harvest price</label>
+          <label>Private tank per farm · liters (0 = off)<input name="tank_capacity" type="number" min="0" step="1" value="0" required></label>
           <label>Transport fee · coins<input name="delivery_fee_coins" type="number" min="0" step="1" value="20" required></label>
           <label class="toggle"><input name="return_fee_enabled" type="checkbox" role="switch" checked>Charge for water returns</label>
           <label>Return fee · coins<input name="return_fee_coins" type="number" min="0" step="1" value="40" required></label>
