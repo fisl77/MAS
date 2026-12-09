@@ -4,29 +4,55 @@ A local research dashboard for autonomous farms sharing a water resource. The UI
 source code, prompts, tests, and exports are in English. Games start with two farms
 and support up to five without changing the rules.
 
-## Start on this Mac
+## Schnellstart für Windows, macOS und Linux
+
+Ihr braucht **Python ab Version 3.11**. Öffnet in VS Code über **Datei → Ordner öffnen** den Projektordner, in dem `run.py` und `requirements-lock.txt` liegen. Öffnet dann **Terminal → Neues Terminal**. Alle Befehle unten starten in diesem Ordner, unabhängig davon, wo ihr ihn gespeichert habt.
+
+Falls ihr das Projekt erst herunterladen müsst, könnt ihr den Team-Branch mit Git klonen und anschließend den Ordner `MAS` in VS Code öffnen:
 
 ```sh
-cd /Users/fatlindaislami/Documents/ChatGPT/MAS_LOKAL
-.venv/bin/python run.py
+git clone --branch feature/VLinda https://github.com/fisl77/MAS.git
 ```
 
-Open **http://127.0.0.1:8765**. Alternatively, run `start.command`. The server binds
-to loopback only; closing a browser tab does not stop a running experiment. Stop
-the server with Ctrl+C. Open games are checkpointed and become interrupted on the
-next server launch. Use Resume to continue.
+### Windows (PowerShell)
 
-For a fresh installation (Python 3.11 or later):
+Beim **ersten Start** führt ihr diese drei Befehle aus:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe run.py
+```
+
+Falls PowerShell `py` nicht findet, prüft mit `python --version`, ob Python 3.11 oder neuer verfügbar ist. Verwendet dann als ersten Befehl `python -m venv .venv`.
+
+Für **jeden weiteren Start** reicht:
+
+```powershell
+.\.venv\Scripts\python.exe run.py
+```
+
+### macOS und Linux
+
+Beim **ersten Start** führt ihr diese drei Befehle aus:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-lock.txt
-.venv/bin/python run.py
+./.venv/bin/python -m pip install -r requirements-lock.txt
+./.venv/bin/python run.py
 ```
 
-The lock file records the versions validated on this Mac. `pyproject.toml` lists
-the supported dependency ranges. No frontend build step, cloud account, external
-fonts, Docker, or hosted database is needed.
+Für **jeden weiteren Start** reicht:
+
+```sh
+./.venv/bin/python run.py
+```
+
+### Dashboard öffnen
+
+Öffnet das [lokale Dashboard](http://127.0.0.1:8765) im Browser auf dem Rechner, auf dem ihr den Server gestartet habt. Für einen ersten Probelauf wählt **New game → Scripted test agents → Technical pilot**. Für Versuche mit autonomen Agenten startet zusätzlich Ollama und wählt ein installiertes Modell aus. [Ollama einrichten](#ollama)
+
+Lasst das Terminal während des Spiels geöffnet. Mit **Strg+C** (macOS: **Ctrl+C**) beendet ihr den Server. Gespeicherte Spiele könnt ihr nach einem Neustart im Dashboard über **Resume** fortsetzen.
 
 ## First pilot
 
@@ -98,7 +124,8 @@ water allocation, plant growth and pricing affect the outcome. **Agent laborator
 shows how many settled rounds included a return and the total liters returned by that farm.
 New games use rules `farm-1.10` and prompt `farm-agent-1.30`. Model-facing accounts,
 archived account observations and official NEWS balances use coins. The engine and round-data CSV use cents.
-The Windows pilots use `data/lab-learning-1-25.sqlite3` on port 8772.
+
+**Archived Windows pilots.** The following recovery steps apply to team members who already have the local pilot files. The Windows pilots use `data/lab-learning-1-25.sqlite3` on port 8772.
 
 From PowerShell in this project, resume access to those pilots with
 
